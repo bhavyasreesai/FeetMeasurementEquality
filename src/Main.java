@@ -1,64 +1,93 @@
 package FeetMeasurementEquality;
-enum Unit {
-    YARDS, FEET, INCHES, CENTIMETERS
+enum LengthUnit {
+    FEET {
+        @Override
+        public double toBaseUnit(double value) {
+            return value; // base unit is feet
+        }
+        @Override
+        public double fromBaseUnit(double value) {
+            return value; // already feet
+        }
+    },
+    INCHES {
+        @Override
+        public double toBaseUnit(double value) {
+            return value / 12.0; // convert inches → feet
+        }
+        @Override
+        public double fromBaseUnit(double value) {
+            return value * 12.0; // convert feet → inches
+        }
+    },
+    YARDS {
+        @Override
+        public double toBaseUnit(double value) {
+            return value * 3.0; // yards → feet
+        }
+        @Override
+        public double fromBaseUnit(double value) {
+            return value / 3.0; // feet → yards
+        }
+    },
+    CENTIMETERS {
+        @Override
+        public double toBaseUnit(double value) {
+            return value * 0.0328084; // cm → feet
+        }
+        @Override
+        public double fromBaseUnit(double value) {
+            return value / 0.0328084; // feet → cm
+        }
+    };
+    public abstract double toBaseUnit(double value);
+    public abstract double fromBaseUnit(double value);
 }
 class Quantity {
     private final double value;
-    private final Unit unit;
-    public Quantity(double value, Unit unit) {
+    private final LengthUnit unit;
+    public Quantity(double value, LengthUnit unit) {
         this.value = value;
         this.unit = unit;
     }
-    private double toInches() {
-        switch (unit) {
-            case YARDS: return value * 36.0;
-            case FEET: return value * 12.0;
-            case INCHES: return value;
-            case CENTIMETERS: return value * 0.393701;
-            default: throw new IllegalArgumentException("Unsupported unit: " + unit);
-        }
+    public Quantity convertTo(LengthUnit targetUnit) {
+        double baseValue = unit.toBaseUnit(value); // normalize to feet
+        double targetValue = targetUnit.fromBaseUnit(baseValue);
+        return new Quantity(targetValue, targetUnit);
     }
-    public static Quantity add(Quantity q1, Quantity q2, Unit targetUnit) {
-        double sumInches = q1.toInches() + q2.toInches();
-        switch (targetUnit) {
-            case YARDS: return new Quantity(sumInches / 36.0, Unit.YARDS);
-            case FEET: return new Quantity(sumInches / 12.0, Unit.FEET);
-            case INCHES: return new Quantity(sumInches, Unit.INCHES);
-            case CENTIMETERS: return new Quantity(sumInches / 0.393701, Unit.CENTIMETERS);
-            default: throw new IllegalArgumentException("Unsupported target unit: " + targetUnit);
-        }
+    public boolean equals(Quantity other) {
+        double thisBase = unit.toBaseUnit(value);
+        double otherBase = other.unit.toBaseUnit(other.value);
+        return Math.abs(thisBase - otherBase) < 1e-6;
     }
-
+    public Quantity add(Quantity other, LengthUnit targetUnit) {
+        double sumBase = unit.toBaseUnit(value) + other.unit.toBaseUnit(other.value);
+        double targetValue = targetUnit.fromBaseUnit(sumBase);
+        return new Quantity(targetValue, targetUnit);
+    }
     @Override
     public String toString() {
         return "Quantity(" + value + ", " + unit + ")";
     }
 }
-
 public class Main {
     public static void main(String[] args) {
-        System.out.println("Input: add(Quantity(1.0, FEET), Quantity(12.0, INCHES), FEET) → Output: "
-                + Quantity.add(new Quantity(1.0, Unit.FEET), new Quantity(12.0, Unit.INCHES), Unit.FEET));
+        System.out.println("Input: Quantity(1.0, FEET).convertTo(INCHES) → Output: "
+                + new Quantity(1.0, LengthUnit.FEET).convertTo(LengthUnit.INCHES));
 
-        System.out.println("Input: add(Quantity(1.0, FEET), Quantity(12.0, INCHES), INCHES) → Output: "
-                + Quantity.add(new Quantity(1.0, Unit.FEET), new Quantity(12.0, Unit.INCHES), Unit.INCHES));
+        System.out.println("Input: Quantity(1.0, FEET).add(Quantity(12.0, INCHES), FEET) → Output: "
+                + new Quantity(1.0, LengthUnit.FEET).add(new Quantity(12.0, LengthUnit.INCHES), LengthUnit.FEET));
 
-        System.out.println("Input: add(Quantity(1.0, FEET), Quantity(12.0, INCHES), YARDS) → Output: "
-                + Quantity.add(new Quantity(1.0, Unit.FEET), new Quantity(12.0, Unit.INCHES), Unit.YARDS));
+        System.out.println("Input: Quantity(36.0, INCHES).equals(Quantity(1.0, YARDS)) → Output: "
+                + new Quantity(36.0, LengthUnit.INCHES).equals(new Quantity(1.0, LengthUnit.YARDS)));
 
-        System.out.println("Input: add(Quantity(1.0, YARDS), Quantity(3.0, FEET), YARDS) → Output: "
-                + Quantity.add(new Quantity(1.0, Unit.YARDS), new Quantity(3.0, Unit.FEET), Unit.YARDS));
+        System.out.println("Input: Quantity(2.54, CENTIMETERS).convertTo(INCHES) → Output: "
+                + new Quantity(2.54, LengthUnit.CENTIMETERS).convertTo(LengthUnit.INCHES));
 
-        System.out.println("Input: add(Quantity(36.0, INCHES), Quantity(1.0, YARDS), FEET) → Output: "
-                + Quantity.add(new Quantity(36.0, Unit.INCHES), new Quantity(1.0, Unit.YARDS), Unit.FEET));
+        System.out.println("Input: LengthUnit.FEET.convertToBaseUnit(12.0) → Output: "
+                + LengthUnit.FEET.toBaseUnit(12.0));
 
-        System.out.println("Input: add(Quantity(2.54, CENTIMETERS), Quantity(1.0, INCHES), CENTIMETERS) → Output: "
-                + Quantity.add(new Quantity(2.54, Unit.CENTIMETERS), new Quantity(1.0, Unit.INCHES), Unit.CENTIMETERS));
-
-        System.out.println("Input: add(Quantity(5.0, FEET), Quantity(0.0, INCHES), YARDS) → Output: "
-                + Quantity.add(new Quantity(5.0, Unit.FEET), new Quantity(0.0, Unit.INCHES), Unit.YARDS));
-
-        System.out.println("Input: add(Quantity(5.0, FEET), Quantity(-2.0, FEET), INCHES) → Output: "
-                + Quantity.add(new Quantity(5.0, Unit.FEET), new Quantity(-2.0, Unit.FEET), Unit.INCHES));
+        System.out.println("Input: LengthUnit.INCHES.convertToBaseUnit(12.0) → Output: "
+                + LengthUnit.INCHES.toBaseUnit(12.0));
     }
 }
