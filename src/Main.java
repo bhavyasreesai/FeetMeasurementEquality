@@ -2,48 +2,61 @@ package FeetMeasurementEquality;
 enum Unit {
     YARDS, FEET, INCHES, CENTIMETERS
 }
-
-class Converter {
-    // Convert any value from one unit to another
-    public static double convert(double value, Unit from, Unit to) {
-        // Step 1: normalize everything to inches
-        double inches;
-        switch (from) {
-            case YARDS: inches = value * 36.0; break;
-            case FEET: inches = value * 12.0; break;
-            case INCHES: inches = value; break;
-            case CENTIMETERS: inches = value * 0.393701; break;
-            default: throw new IllegalArgumentException("Unsupported unit: " + from);
-        }
-
-        // Step 2: convert inches into target unit
-        switch (to) {
-            case YARDS: return inches / 36.0;
-            case FEET: return inches / 12.0;
-            case INCHES: return inches;
-            case CENTIMETERS: return inches / 0.393701;
-            default: throw new IllegalArgumentException("Unsupported unit: " + to);
+class Quantity {
+    private final double value;
+    private final Unit unit;
+    public Quantity(double value, Unit unit) {
+        this.value = value;
+        this.unit = unit;
+    }
+    private double toInches() {
+        switch (unit) {
+            case YARDS: return value * 36.0;
+            case FEET: return value * 12.0;
+            case INCHES: return value;
+            case CENTIMETERS: return value * 0.393701;
+            default: throw new IllegalArgumentException("Unsupported unit: " + unit);
         }
     }
+    public Quantity add(Quantity other) {
+        double sumInches = this.toInches() + other.toInches();
+        switch (this.unit) {
+            case YARDS: return new Quantity(sumInches / 36.0, Unit.YARDS);
+            case FEET: return new Quantity(sumInches / 12.0, Unit.FEET);
+            case INCHES: return new Quantity(sumInches, Unit.INCHES);
+            case CENTIMETERS: return new Quantity(sumInches / 0.393701, Unit.CENTIMETERS);
+            default: throw new IllegalArgumentException("Unsupported unit: " + this.unit);
+        }
+    }
+    @Override
+    public String toString() {
+        return "Quantity(" + value + ", " + unit + ")";
+    }
 }
-
 public class Main {
     public static void main(String[] args) {
-        System.out.println("Input: convert(1.0, FEET, INCHES) → Output: " +
-                Converter.convert(1.0, Unit.FEET, Unit.INCHES));
+        System.out.println("Input: add(Quantity(1.0, FEET), Quantity(2.0, FEET))");
+        System.out.println("Output: " + new Quantity(1.0, Unit.FEET).add(new Quantity(2.0, Unit.FEET)));
 
-        System.out.println("Input: convert(3.0, YARDS, FEET) → Output: " +
-                Converter.convert(3.0, Unit.YARDS, Unit.FEET));
+        System.out.println("\nInput: add(Quantity(1.0, FEET), Quantity(12.0, INCHES))");
+        System.out.println("Output: " + new Quantity(1.0, Unit.FEET).add(new Quantity(12.0, Unit.INCHES)));
 
-        System.out.println("Input: convert(36.0, INCHES, YARDS) → Output: " +
-                Converter.convert(36.0, Unit.INCHES, Unit.YARDS));
+        System.out.println("\nInput: add(Quantity(12.0, INCHES), Quantity(1.0, FEET))");
+        System.out.println("Output: " + new Quantity(12.0, Unit.INCHES).add(new Quantity(1.0, Unit.FEET)));
 
-        System.out.println("Input: convert(1.0, CENTIMETERS, INCHES) → Output: " +
-                Converter.convert(1.0, Unit.CENTIMETERS, Unit.INCHES));
+        System.out.println("\nInput: add(Quantity(1.0, YARDS), Quantity(3.0, FEET))");
+        System.out.println("Output: " + new Quantity(1.0, Unit.YARDS).add(new Quantity(3.0, Unit.FEET)));
 
-        System.out.println("Input: convert(0.0, FEET, INCHES) → Output: " +
-                Converter.convert(0.0, Unit.FEET, Unit.INCHES));
+        System.out.println("\nInput: add(Quantity(36.0, INCHES), Quantity(1.0, YARDS))");
+        System.out.println("Output: " + new Quantity(36.0, Unit.INCHES).add(new Quantity(1.0, Unit.YARDS)));
+
+        System.out.println("\nInput: add(Quantity(2.54, CENTIMETERS), Quantity(1.0, INCHES))");
+        System.out.println("Output: " + new Quantity(2.54, Unit.CENTIMETERS).add(new Quantity(1.0, Unit.INCHES)));
+
+        System.out.println("\nInput: add(Quantity(5.0, FEET), Quantity(0.0, INCHES))");
+        System.out.println("Output: " + new Quantity(5.0, Unit.FEET).add(new Quantity(0.0, Unit.INCHES)));
+
+        System.out.println("\nInput: add(Quantity(5.0, FEET), Quantity(-2.0, FEET))");
+        System.out.println("Output: " + new Quantity(5.0, Unit.FEET).add(new Quantity(-2.0, Unit.FEET)));
     }
 }
-
-
