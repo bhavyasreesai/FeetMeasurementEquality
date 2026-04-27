@@ -1,93 +1,73 @@
 package FeetMeasurementEquality;
-enum LengthUnit {
-    FEET {
-        @Override
-        public double toBaseUnit(double value) {
-            return value; // base unit is feet
-        }
-        @Override
-        public double fromBaseUnit(double value) {
-            return value; // already feet
-        }
-    },
-    INCHES {
-        @Override
-        public double toBaseUnit(double value) {
-            return value / 12.0; // convert inches → feet
-        }
-        @Override
-        public double fromBaseUnit(double value) {
-            return value * 12.0; // convert feet → inches
-        }
-    },
-    YARDS {
-        @Override
-        public double toBaseUnit(double value) {
-            return value * 3.0; // yards → feet
-        }
-        @Override
-        public double fromBaseUnit(double value) {
-            return value / 3.0; // feet → yards
-        }
-    },
-    CENTIMETERS {
-        @Override
-        public double toBaseUnit(double value) {
-            return value * 0.0328084; // cm → feet
-        }
-        @Override
-        public double fromBaseUnit(double value) {
-            return value / 0.0328084; // feet → cm
-        }
-    };
-    public abstract double toBaseUnit(double value);
-    public abstract double fromBaseUnit(double value);
+enum WeightUnit {
+    KILOGRAM(1.0),
+    GRAM(0.001),
+    POUND(0.453592);
+    private final double conversionFactor;
+    WeightUnit(double conversionFactor) {
+        this.conversionFactor = conversionFactor;
+    }
+    public double getConversionFactor() {
+        return conversionFactor;
+    }
+    public double convertToBaseUnit(double value) {
+        return value * conversionFactor;
+    }
+    public double convertFromBaseUnit(double baseValue) {
+        return baseValue / conversionFactor;
+    }
 }
-class Quantity {
+class QuantityWeight {
     private final double value;
-    private final LengthUnit unit;
-    public Quantity(double value, LengthUnit unit) {
+    private final WeightUnit unit;
+    public QuantityWeight(double value, WeightUnit unit) {
+        if (unit == null) throw new IllegalArgumentException("Unit cannot be null");
+        if (Double.isNaN(value) || Double.isInfinite(value))
+            throw new IllegalArgumentException("Value must be finite");
         this.value = value;
         this.unit = unit;
     }
-    public Quantity convertTo(LengthUnit targetUnit) {
-        double baseValue = unit.toBaseUnit(value); // normalize to feet
-        double targetValue = targetUnit.fromBaseUnit(baseValue);
-        return new Quantity(targetValue, targetUnit);
+    public QuantityWeight convertTo(WeightUnit targetUnit) {
+        if (targetUnit == null) throw new IllegalArgumentException("Target unit cannot be null");
+        double baseValue = unit.convertToBaseUnit(value);
+        double targetValue = targetUnit.convertFromBaseUnit(baseValue);
+        return new QuantityWeight(targetValue, targetUnit);
     }
-    public boolean equals(Quantity other) {
-        double thisBase = unit.toBaseUnit(value);
-        double otherBase = other.unit.toBaseUnit(other.value);
-        return Math.abs(thisBase - otherBase) < 1e-6;
+    public boolean equals(Object obj) {
+        if (this == obj) return true;
+        if (obj == null || getClass() != obj.getClass()) return false; // category safety
+        QuantityWeight other = (QuantityWeight) obj;
+        double thisBase = unit.convertToBaseUnit(value);
+        double otherBase = other.unit.convertToBaseUnit(other.value);
+        return Math.abs(thisBase - otherBase) < 1e-6; // epsilon tolerance
     }
-    public Quantity add(Quantity other, LengthUnit targetUnit) {
-        double sumBase = unit.toBaseUnit(value) + other.unit.toBaseUnit(other.value);
-        double targetValue = targetUnit.fromBaseUnit(sumBase);
-        return new Quantity(targetValue, targetUnit);
+    public QuantityWeight add(QuantityWeight other) {
+        double sumBase = unit.convertToBaseUnit(value) + other.unit.convertToBaseUnit(other.value);
+        double resultValue = unit.convertFromBaseUnit(sumBase);
+        return new QuantityWeight(resultValue, unit);
+    }
+    public QuantityWeight add(QuantityWeight other, WeightUnit targetUnit) {
+        double sumBase = unit.convertToBaseUnit(value) + other.unit.convertToBaseUnit(other.value);
+        double resultValue = targetUnit.convertFromBaseUnit(sumBase);
+        return new QuantityWeight(resultValue, targetUnit);
     }
     @Override
     public String toString() {
         return "Quantity(" + value + ", " + unit + ")";
     }
 }
-public class Main {
+ class QuantityMeasurementApp {
     public static void main(String[] args) {
-        System.out.println("Input: Quantity(1.0, FEET).convertTo(INCHES) → Output: "
-                + new Quantity(1.0, LengthUnit.FEET).convertTo(LengthUnit.INCHES));
+        System.out.println("Input: Quantity(1.0, KILOGRAM).equals(Quantity(1000.0, GRAM)) → Output: "
+                + new QuantityWeight(1.0, WeightUnit.KILOGRAM).equals(new QuantityWeight(1000.0, WeightUnit.GRAM)));
 
-        System.out.println("Input: Quantity(1.0, FEET).add(Quantity(12.0, INCHES), FEET) → Output: "
-                + new Quantity(1.0, LengthUnit.FEET).add(new Quantity(12.0, LengthUnit.INCHES), LengthUnit.FEET));
+        System.out.println("Input: Quantity(2.0, POUND).convertTo(KILOGRAM) → Output: "
+                + new QuantityWeight(2.0, WeightUnit.POUND).convertTo(WeightUnit.KILOGRAM));
 
-        System.out.println("Input: Quantity(36.0, INCHES).equals(Quantity(1.0, YARDS)) → Output: "
-                + new Quantity(36.0, LengthUnit.INCHES).equals(new Quantity(1.0, LengthUnit.YARDS)));
+        System.out.println("Input: Quantity(1.0, KILOGRAM).add(Quantity(1000.0, GRAM)) → Output: "
+                + new QuantityWeight(1.0, WeightUnit.KILOGRAM).add(new QuantityWeight(1000.0, WeightUnit.GRAM)));
 
-        System.out.println("Input: Quantity(2.54, CENTIMETERS).convertTo(INCHES) → Output: "
-                + new Quantity(2.54, LengthUnit.CENTIMETERS).convertTo(LengthUnit.INCHES));
-
-        System.out.println("Input: LengthUnit.FEET.convertToBaseUnit(12.0) → Output: "
-                + LengthUnit.FEET.toBaseUnit(12.0));
-
-        System.out.println("Input: LengthUnit.INCHES.convertToBaseUnit(12.0) → Output: "
-                + LengthUnit.INCHES.toBaseUnit(12.0));
+        System.out.println("Input: Quantity(1.0, KILOGRAM).add(Quantity(1000.0, GRAM), GRAM) → Output: "
+                + new QuantityWeight(1.0, WeightUnit.KILOGRAM).add(new QuantityWeight(1000.0, WeightUnit.GRAM), WeightUnit.GRAM));
     }
 }
