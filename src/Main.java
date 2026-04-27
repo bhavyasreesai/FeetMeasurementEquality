@@ -2,61 +2,48 @@ package FeetMeasurementEquality;
 enum Unit {
     YARDS, FEET, INCHES, CENTIMETERS
 }
-class Quantity {
-    private final double value;
-    private final Unit unit;
-    public Quantity(double value, Unit unit) {
-        this.value = value;
-        this.unit = unit;
-    }
-    private double toInches() {
-        switch (unit) {
-            case YARDS:
-                return value * 36.0; // 1 yard = 36 inches
-            case FEET:
-                return value * 12.0; // 1 foot = 12 inches
-            case INCHES:
-                return value;
-            case CENTIMETERS:
-                return value * 0.393701; // 1 cm = 0.393701 inches
-            default:
-                throw new IllegalArgumentException("Unsupported unit: " + unit);
+
+class Converter {
+    // Convert any value from one unit to another
+    public static double convert(double value, Unit from, Unit to) {
+        // Step 1: normalize everything to inches
+        double inches;
+        switch (from) {
+            case YARDS: inches = value * 36.0; break;
+            case FEET: inches = value * 12.0; break;
+            case INCHES: inches = value; break;
+            case CENTIMETERS: inches = value * 0.393701; break;
+            default: throw new IllegalArgumentException("Unsupported unit: " + from);
+        }
+
+        // Step 2: convert inches into target unit
+        switch (to) {
+            case YARDS: return inches / 36.0;
+            case FEET: return inches / 12.0;
+            case INCHES: return inches;
+            case CENTIMETERS: return inches / 0.393701;
+            default: throw new IllegalArgumentException("Unsupported unit: " + to);
         }
     }
-    public boolean equals(Quantity other) {
-        return Double.compare(this.toInches(), other.toInches()) == 0;
-    }
-    @Override
-    public String toString() {
-        return "Quantity(" + value + ", " + unit + ")";
-    }
 }
+
 public class Main {
     public static void main(String[] args) {
-        Quantity q1 = new Quantity(1.0, Unit.YARDS);
-        Quantity q2 = new Quantity(3.0, Unit.FEET);
-        System.out.println("Input: " + q1 + " and " + q2);
-        System.out.println("Output: Equal (" + q1.equals(q2) + ")\n");
+        System.out.println("Input: convert(1.0, FEET, INCHES) → Output: " +
+                Converter.convert(1.0, Unit.FEET, Unit.INCHES));
 
-        Quantity q3 = new Quantity(1.0, Unit.YARDS);
-        Quantity q4 = new Quantity(36.0, Unit.INCHES);
-        System.out.println("Input: " + q3 + " and " + q4);
-        System.out.println("Output: Equal (" + q3.equals(q4) + ")\n");
+        System.out.println("Input: convert(3.0, YARDS, FEET) → Output: " +
+                Converter.convert(3.0, Unit.YARDS, Unit.FEET));
 
-        Quantity q5 = new Quantity(2.0, Unit.YARDS);
-        Quantity q6 = new Quantity(2.0, Unit.YARDS);
-        System.out.println("Input: " + q5 + " and " + q6);
-        System.out.println("Output: Equal (" + q5.equals(q6) + ")\n");
+        System.out.println("Input: convert(36.0, INCHES, YARDS) → Output: " +
+                Converter.convert(36.0, Unit.INCHES, Unit.YARDS));
 
-        Quantity q7 = new Quantity(2.0, Unit.CENTIMETERS);
-        Quantity q8 = new Quantity(2.0, Unit.CENTIMETERS);
-        System.out.println("Input: " + q7 + " and " + q8);
-        System.out.println("Output: Equal (" + q7.equals(q8) + ")\n");
+        System.out.println("Input: convert(1.0, CENTIMETERS, INCHES) → Output: " +
+                Converter.convert(1.0, Unit.CENTIMETERS, Unit.INCHES));
 
-        Quantity q9 = new Quantity(1.0, Unit.CENTIMETERS);
-        Quantity q10 = new Quantity(0.393701, Unit.INCHES);
-        System.out.println("Input: " + q9 + " and " + q10);
-        System.out.println("Output: Equal (" + q9.equals(q10) + ")");
+        System.out.println("Input: convert(0.0, FEET, INCHES) → Output: " +
+                Converter.convert(0.0, Unit.FEET, Unit.INCHES));
     }
 }
+
 
