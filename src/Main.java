@@ -66,7 +66,30 @@ package FeetMeasurementEquality;
     }
 
     // =========================
-    // 4. Generic Quantity Class
+    // 4. ✅ NEW: VolumeUnit Enum (UC11)
+    // =========================
+    enum VolumeUnit implements IMeasurable {
+        LITRE(1.0),
+        MILLILITRE(0.001),
+        GALLON(3.78541);
+
+        private final double factor;
+
+        VolumeUnit(double factor) {
+            this.factor = factor;
+        }
+
+        public double getConversionFactor() {
+            return factor;
+        }
+
+        public String getUnitName() {
+            return name();
+        }
+    }
+
+    // =========================
+    // 5. Generic Quantity Class
     // =========================
     static class Quantity<U extends IMeasurable> {
 
@@ -78,18 +101,10 @@ package FeetMeasurementEquality;
                 throw new IllegalArgumentException("Unit cannot be null");
 
             if (!Double.isFinite(value))
-                throw new IllegalArgumentException("Value must be finite");
+                throw new IllegalArgumentException("Invalid value");
 
             this.value = value;
             this.unit = unit;
-        }
-
-        public double getValue() {
-            return value;
-        }
-
-        public U getUnit() {
-            return unit;
         }
 
         private double toBase() {
@@ -97,12 +112,8 @@ package FeetMeasurementEquality;
         }
 
         public Quantity<U> convertTo(U targetUnit) {
-            if (targetUnit == null)
-                throw new IllegalArgumentException("Target unit cannot be null");
-
             double base = toBase();
             double converted = targetUnit.convertFromBaseUnit(base);
-
             return new Quantity<>(round(converted), targetUnit);
         }
 
@@ -111,9 +122,6 @@ package FeetMeasurementEquality;
         }
 
         public Quantity<U> add(Quantity<U> other, U targetUnit) {
-            if (other == null)
-                throw new IllegalArgumentException("Other cannot be null");
-
             ensureSameCategory(other);
 
             double sumBase = this.toBase() + other.toBase();
@@ -124,20 +132,17 @@ package FeetMeasurementEquality;
 
         private void ensureSameCategory(Quantity<U> other) {
             if (!this.unit.getClass().equals(other.unit.getClass())) {
-                throw new IllegalArgumentException(
-                        "Different measurement categories not allowed"
-                );
+                throw new IllegalArgumentException("Different categories not allowed");
             }
         }
 
-        private double round(double value) {
-            return Math.round(value * 100.0) / 100.0;
+        private double round(double val) {
+            return Math.round(val * 100.0) / 100.0;
         }
 
         @Override
         public boolean equals(Object obj) {
             if (this == obj) return true;
-
             if (!(obj instanceof Quantity<?> other)) return false;
 
             if (!this.unit.getClass().equals(other.unit.getClass()))
@@ -158,34 +163,28 @@ package FeetMeasurementEquality;
     }
 
     // =========================
-    // 5. Generic Demo Methods
+    // 6. Generic Demo Methods
     // =========================
     public static <U extends IMeasurable> void demonstrateEquality(
             Quantity<U> q1, Quantity<U> q2) {
 
-        System.out.println("Equality:");
         System.out.println(q1 + " == " + q2 + " → " + q1.equals(q2));
-        System.out.println();
     }
 
     public static <U extends IMeasurable> void demonstrateConversion(
-            Quantity<U> quantity, U targetUnit) {
+            Quantity<U> q, U target) {
 
-        System.out.println("Conversion:");
-        System.out.println(quantity + " → " + quantity.convertTo(targetUnit));
-        System.out.println();
+        System.out.println(q + " → " + q.convertTo(target));
     }
 
     public static <U extends IMeasurable> void demonstrateAddition(
-            Quantity<U> q1, Quantity<U> q2, U targetUnit) {
+            Quantity<U> q1, Quantity<U> q2, U target) {
 
-        System.out.println("Addition:");
-        System.out.println(q1 + " + " + q2 + " = " + q1.add(q2, targetUnit));
-        System.out.println();
+        System.out.println(q1 + " + " + q2 + " = " + q1.add(q2, target));
     }
 
     // =========================
-    // 6. Main Method
+    // 7. Main Method (UC11 Added)
     // =========================
     public static void main(String[] args) {
 
@@ -197,6 +196,8 @@ package FeetMeasurementEquality;
         demonstrateConversion(l1, LengthUnit.INCHES);
         demonstrateAddition(l1, l2, LengthUnit.FEET);
 
+        System.out.println();
+
         // 🔹 Weight
         Quantity<WeightUnit> w1 = new Quantity<>(1.0, WeightUnit.KILOGRAM);
         Quantity<WeightUnit> w2 = new Quantity<>(1000.0, WeightUnit.GRAM);
@@ -205,11 +206,33 @@ package FeetMeasurementEquality;
         demonstrateConversion(w1, WeightUnit.GRAM);
         demonstrateAddition(w1, w2, WeightUnit.KILOGRAM);
 
-        // 🔹 Cross-category check
-        Quantity<LengthUnit> length = new Quantity<>(1.0, LengthUnit.FEET);
-        Quantity<WeightUnit> weight = new Quantity<>(1.0, WeightUnit.KILOGRAM);
+        System.out.println();
 
-        System.out.println("Cross-category equality:");
-        System.out.println(length.equals(weight)); // false
+        // 🔹 ✅ Volume (UC11)
+        Quantity<VolumeUnit> v1 = new Quantity<>(1.0, VolumeUnit.LITRE);
+        Quantity<VolumeUnit> v2 = new Quantity<>(1000.0, VolumeUnit.MILLILITRE);
+        Quantity<VolumeUnit> v3 = new Quantity<>(1.0, VolumeUnit.GALLON);
+
+        // Equality
+        demonstrateEquality(v1, v2);   // true
+        demonstrateEquality(v1, v3);   // approx true
+
+        System.out.println();
+
+        // Conversion
+        demonstrateConversion(v1, VolumeUnit.MILLILITRE);
+        demonstrateConversion(v3, VolumeUnit.LITRE);
+
+        System.out.println();
+
+        // Addition
+        demonstrateAddition(v1, v2, VolumeUnit.LITRE);
+        demonstrateAddition(v1, v3, VolumeUnit.MILLILITRE);
+
+        System.out.println();
+
+        // 🔹 Cross-category check
+        System.out.println("Cross-category:");
+        System.out.println(v1.equals(l1)); // false
     }
 }
