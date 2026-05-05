@@ -1,225 +1,191 @@
 package FeetMeasurementEquality;
+import java.util.Objects;
+import java.util.function.DoubleBinaryOperator;
+
+// ======= UNIT INTERFACE =======
+interface IMeasurable {
+    double convertToBaseUnit(double value);
+    double convertFromBaseUnit(double baseValue);
+}
+
+// ======= UNITS =======
+enum LengthUnit implements IMeasurable {
+    FEET(12.0),
+    INCHES(1.0);
+
+    private final double factorToInch;
+
+    LengthUnit(double factorToInch) {
+        this.factorToInch = factorToInch;
+    }
+
+    public double convertToBaseUnit(double value) {
+        return value * factorToInch;
+    }
+
+    public double convertFromBaseUnit(double baseValue) {
+        return baseValue / factorToInch;
+    }
+}
+
+enum WeightUnit implements IMeasurable {
+    KILOGRAM(1000.0),
+    GRAM(1.0);
+
+    private final double factorToGram;
+
+    WeightUnit(double factorToGram) {
+        this.factorToGram = factorToGram;
+    }
+
+    public double convertToBaseUnit(double value) {
+        return value * factorToGram;
+    }
+
+    public double convertFromBaseUnit(double baseValue) {
+        return baseValue / factorToGram;
+    }
+}
+
+enum VolumeUnit implements IMeasurable {
+    LITRE(1000.0),
+    MILLILITRE(1.0);
+
+    private final double factorToML;
+
+    VolumeUnit(double factorToML) {
+        this.factorToML = factorToML;
+    }
+
+    public double convertToBaseUnit(double value) {
+        return value * factorToML;
+    }
+
+    public double convertFromBaseUnit(double baseValue) {
+        return baseValue / factorToML;
+    }
+}
+
+// ======= ARITHMETIC OPERATION ENUM (UC13 CORE) =======
+enum ArithmeticOperation {
+    ADD((a, b) -> a + b),
+    SUBTRACT((a, b) -> a - b),
+    DIVIDE((a, b) -> {
+        if (b == 0) throw new ArithmeticException("Division by zero");
+        return a / b;
+    });
+
+    private final DoubleBinaryOperator operator;
+
+    ArithmeticOperation(DoubleBinaryOperator operator) {
+        this.operator = operator;
+    }
+
+    public double compute(double a, double b) {
+        return operator.applyAsDouble(a, b);
+    }
+}
+
+// ======= QUANTITY CLASS (UC13 REFACTORED) =======
+class Quantity<U extends IMeasurable> {
+
+    private final double value;
+    private final U unit;
+
+    public Quantity(double value, U unit) {
+        this.value = value;
+        this.unit = unit;
+    }
+
+    // ===== CENTRALIZED VALIDATION (DRY) =====
+    private void validate(Quantity<U> other) {
+        Objects.requireNonNull(other, "Quantity cannot be null");
+        Objects.requireNonNull(this.unit, "Unit cannot be null");
+        Objects.requireNonNull(other.unit, "Other unit cannot be null");
+
+        if (Double.isNaN(this.value) || Double.isInfinite(this.value))
+            throw new IllegalArgumentException("Invalid value");
+
+        if (Double.isNaN(other.value) || Double.isInfinite(other.value))
+            throw new IllegalArgumentException("Invalid value");
+
+        if (!this.unit.getClass().equals(other.unit.getClass()))
+            throw new IllegalArgumentException("Cross category not allowed");
+    }
+
+    // ===== CENTRALIZED ARITHMETIC HELPER =====
+    private double performBaseArithmetic(Quantity<U> other, ArithmeticOperation op) {
+        validate(other);
+
+        double thisBase = this.unit.convertToBaseUnit(this.value);
+        double otherBase = other.unit.convertToBaseUnit(other.value);
+
+        if (op == ArithmeticOperation.DIVIDE && otherBase == 0) {
+            throw new ArithmeticException("Division by zero");
+        }
+
+        return op.compute(thisBase, otherBase);
+    }
+
+    // ===== ADD =====
+    public Quantity<U> add(Quantity<U> other) {
+        return add(other, this.unit);
+    }
+
+    public Quantity<U> add(Quantity<U> other, U targetUnit) {
+        double resultBase = performBaseArithmetic(other, ArithmeticOperation.ADD);
+        double converted = targetUnit.convertFromBaseUnit(resultBase);
+        return new Quantity<>(round(converted), targetUnit);
+    }
+
+    // ===== SUBTRACT =====
+    public Quantity<U> subtract(Quantity<U> other) {
+        return subtract(other, this.unit);
+    }
+
+    public Quantity<U> subtract(Quantity<U> other, U targetUnit) {
+        double resultBase = performBaseArithmetic(other, ArithmeticOperation.SUBTRACT);
+        double converted = targetUnit.convertFromBaseUnit(resultBase);
+        return new Quantity<>(round(converted), targetUnit);
+    }
+
+    // ===== DIVIDE (DIMENSIONLESS) =====
+    public double divide(Quantity<U> other) {
+        return performBaseArithmetic(other, ArithmeticOperation.DIVIDE);
+    }
+
+    // ===== ROUNDING =====
+    private double round(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+
+    @Override
+    public String toString() {
+        return "Quantity(" + value + ", " + unit + ")";
+    }
+}
+
+// ======= DEMO APP =======
  class QuantityMeasurementApp {
 
-    // ================= INTERFACE =================
-    interface IMeasurable {
-        double toBase(double value);
-        double fromBase(double baseValue);
-    }
-
-    // ================= LENGTH =================
-    enum LengthUnit implements IMeasurable {
-        FEET(12.0), INCHES(1.0);
-
-        private final double factor;
-
-        LengthUnit(double factor) {
-            this.factor = factor;
-        }
-
-        public double toBase(double value) {
-            return value * factor;
-        }
-
-        public double fromBase(double baseValue) {
-            return baseValue / factor;
-        }
-    }
-
-    // ================= WEIGHT =================
-    enum WeightUnit implements IMeasurable {
-        KILOGRAM(1000.0), GRAM(1.0);
-
-        private final double factor;
-
-        WeightUnit(double factor) {
-            this.factor = factor;
-        }
-
-        public double toBase(double value) {
-            return value * factor;
-        }
-
-        public double fromBase(double baseValue) {
-            return baseValue / factor;
-        }
-    }
-
-    // ================= VOLUME =================
-    enum VolumeUnit implements IMeasurable {
-        LITRE(1000.0), MILLILITRE(1.0);
-
-        private final double factor;
-
-        VolumeUnit(double factor) {
-            this.factor = factor;
-        }
-
-        public double toBase(double value) {
-            return value * factor;
-        }
-
-        public double fromBase(double baseValue) {
-            return baseValue / factor;
-        }
-    }
-
-    // ================= QUANTITY CLASS =================
-    static class Quantity<U extends IMeasurable> {
-
-        private final double value;
-        private final U unit;
-
-        public Quantity(double value, U unit) {
-            if (unit == null)
-                throw new IllegalArgumentException("Unit cannot be null");
-
-            if (Double.isNaN(value) || Double.isInfinite(value))
-                throw new IllegalArgumentException("Invalid value");
-
-            this.value = value;
-            this.unit = unit;
-        }
-
-        public double getValue() {
-            return value;
-        }
-
-        public U getUnit() {
-            return unit;
-        }
-
-        // ----------- SUBTRACTION -----------
-
-        public Quantity<U> subtract(Quantity<U> other) {
-            return subtract(other, this.unit);
-        }
-
-        public Quantity<U> subtract(Quantity<U> other, U targetUnit) {
-
-            validate(other, targetUnit);
-
-            double base1 = unit.toBase(value);
-            double base2 = other.unit.toBase(other.value);
-
-            double resultBase = base1 - base2;
-
-            double result = targetUnit.fromBase(resultBase);
-
-            result = round(result);
-
-            return new Quantity<>(result, targetUnit);
-        }
-
-        // ----------- DIVISION -----------
-
-        public double divide(Quantity<U> other) {
-
-            if (other == null)
-                throw new IllegalArgumentException("Other quantity cannot be null");
-
-            if (!unit.getClass().equals(other.unit.getClass()))
-                throw new IllegalArgumentException("Different measurement categories");
-
-            if (other.value == 0)
-                throw new ArithmeticException("Division by zero");
-
-            double base1 = unit.toBase(value);
-            double base2 = other.unit.toBase(other.value);
-
-            return base1 / base2;
-        }
-
-        // ----------- HELPERS -----------
-
-        private void validate(Quantity<U> other, U targetUnit) {
-
-            if (other == null)
-                throw new IllegalArgumentException("Other quantity cannot be null");
-
-            if (targetUnit == null)
-                throw new IllegalArgumentException("Target unit cannot be null");
-
-            if (!unit.getClass().equals(other.unit.getClass()))
-                throw new IllegalArgumentException("Different measurement categories");
-        }
-
-        private double round(double value) {
-            return Math.round(value * 100.0) / 100.0;
-        }
-
-        @Override
-        public String toString() {
-            return "Quantity(" + value + ", " + unit + ")";
-        }
-    }
-
-    // ================= MAIN METHOD =================
     public static void main(String[] args) {
 
-        System.out.println("===== SUBTRACTION =====");
+        Quantity<LengthUnit> q1 = new Quantity<>(10, LengthUnit.FEET);
+        Quantity<LengthUnit> q2 = new Quantity<>(6, LengthUnit.INCHES);
 
-        // Implicit target unit
-        System.out.println(
-                new Quantity<>(10.0, LengthUnit.FEET)
-                        .subtract(new Quantity<>(6.0, LengthUnit.INCHES))
-        ); // 9.5 FEET
+        System.out.println("Subtraction: " + q1.subtract(q2));
+        System.out.println("Addition: " + q1.add(q2));
+        System.out.println("Division: " + q1.divide(q2));
 
-        // Explicit target unit
-        System.out.println(
-                new Quantity<>(10.0, LengthUnit.FEET)
-                        .subtract(new Quantity<>(6.0, LengthUnit.INCHES), LengthUnit.INCHES)
-        ); // 114 INCHES
+        Quantity<WeightUnit> w1 = new Quantity<>(10, WeightUnit.KILOGRAM);
+        Quantity<WeightUnit> w2 = new Quantity<>(5000, WeightUnit.GRAM);
 
-        // Negative result
-        System.out.println(
-                new Quantity<>(5.0, LengthUnit.FEET)
-                        .subtract(new Quantity<>(10.0, LengthUnit.FEET))
-        );
+        System.out.println("Weight Subtraction: " + w1.subtract(w2));
+        System.out.println("Weight Division: " + w1.divide(w2));
 
-        // Zero result
-        System.out.println(
-                new Quantity<>(10.0, LengthUnit.FEET)
-                        .subtract(new Quantity<>(120.0, LengthUnit.INCHES))
-        );
+        Quantity<VolumeUnit> v1 = new Quantity<>(5, VolumeUnit.LITRE);
+        Quantity<VolumeUnit> v2 = new Quantity<>(500, VolumeUnit.MILLILITRE);
 
-        // Weight
-        System.out.println(
-                new Quantity<>(10.0, WeightUnit.KILOGRAM)
-                        .subtract(new Quantity<>(5000.0, WeightUnit.GRAM))
-        );
-
-        // Volume
-        System.out.println(
-                new Quantity<>(5.0, VolumeUnit.LITRE)
-                        .subtract(new Quantity<>(500.0, VolumeUnit.MILLILITRE))
-        );
-
-        System.out.println("\n===== DIVISION =====");
-
-        System.out.println(
-                new Quantity<>(10.0, LengthUnit.FEET)
-                        .divide(new Quantity<>(2.0, LengthUnit.FEET))
-        ); // 5
-
-        System.out.println(
-                new Quantity<>(24.0, LengthUnit.INCHES)
-                        .divide(new Quantity<>(2.0, LengthUnit.FEET))
-        ); // 1
-
-        System.out.println(
-                new Quantity<>(5.0, VolumeUnit.LITRE)
-                        .divide(new Quantity<>(10.0, VolumeUnit.LITRE))
-        ); // 0.5
-
-        System.out.println(
-                new Quantity<>(2000.0, WeightUnit.GRAM)
-                        .divide(new Quantity<>(1.0, WeightUnit.KILOGRAM))
-        ); // 2
-
-        // -------- ERROR CASE (uncomment to test) --------
-        // new Quantity<>(10.0, LengthUnit.FEET).divide(new Quantity<>(0.0, LengthUnit.FEET));
-        // new Quantity<>(10.0, LengthUnit.FEET).subtract(null);
-        // new Quantity<>(10.0, LengthUnit.FEET).subtract(new Quantity<>(5.0, WeightUnit.KILOGRAM));
+        System.out.println("Volume Subtraction: " + v1.subtract(v2));
     }
 }
