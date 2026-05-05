@@ -1,31 +1,15 @@
 package FeetMeasurementEquality;
  class QuantityMeasurementApp {
 
-    // =========================
-    // 1. IMeasurable Interface
-    // =========================
+    // ================= INTERFACE =================
     interface IMeasurable {
-        double getConversionFactor();
-
-        default double convertToBaseUnit(double value) {
-            return value * getConversionFactor();
-        }
-
-        default double convertFromBaseUnit(double baseValue) {
-            return baseValue / getConversionFactor();
-        }
-
-        String getUnitName();
+        double toBase(double value);
+        double fromBase(double baseValue);
     }
 
-    // =========================
-    // 2. LengthUnit Enum
-    // =========================
+    // ================= LENGTH =================
     enum LengthUnit implements IMeasurable {
-        FEET(0.3048),
-        INCHES(0.0254),
-        YARDS(0.9144),
-        CENTIMETERS(0.01);
+        FEET(12.0), INCHES(1.0);
 
         private final double factor;
 
@@ -33,22 +17,18 @@ package FeetMeasurementEquality;
             this.factor = factor;
         }
 
-        public double getConversionFactor() {
-            return factor;
+        public double toBase(double value) {
+            return value * factor;
         }
 
-        public String getUnitName() {
-            return name();
+        public double fromBase(double baseValue) {
+            return baseValue / factor;
         }
     }
 
-    // =========================
-    // 3. WeightUnit Enum
-    // =========================
+    // ================= WEIGHT =================
     enum WeightUnit implements IMeasurable {
-        KILOGRAM(1.0),
-        GRAM(0.001),
-        TONNE(1000.0);
+        KILOGRAM(1000.0), GRAM(1.0);
 
         private final double factor;
 
@@ -56,22 +36,18 @@ package FeetMeasurementEquality;
             this.factor = factor;
         }
 
-        public double getConversionFactor() {
-            return factor;
+        public double toBase(double value) {
+            return value * factor;
         }
 
-        public String getUnitName() {
-            return name();
+        public double fromBase(double baseValue) {
+            return baseValue / factor;
         }
     }
 
-    // =========================
-    // 4. ✅ NEW: VolumeUnit Enum (UC11)
-    // =========================
+    // ================= VOLUME =================
     enum VolumeUnit implements IMeasurable {
-        LITRE(1.0),
-        MILLILITRE(0.001),
-        GALLON(3.78541);
+        LITRE(1000.0), MILLILITRE(1.0);
 
         private final double factor;
 
@@ -79,18 +55,16 @@ package FeetMeasurementEquality;
             this.factor = factor;
         }
 
-        public double getConversionFactor() {
-            return factor;
+        public double toBase(double value) {
+            return value * factor;
         }
 
-        public String getUnitName() {
-            return name();
+        public double fromBase(double baseValue) {
+            return baseValue / factor;
         }
     }
 
-    // =========================
-    // 5. Generic Quantity Class
-    // =========================
+    // ================= QUANTITY CLASS =================
     static class Quantity<U extends IMeasurable> {
 
         private final double value;
@@ -100,139 +74,152 @@ package FeetMeasurementEquality;
             if (unit == null)
                 throw new IllegalArgumentException("Unit cannot be null");
 
-            if (!Double.isFinite(value))
+            if (Double.isNaN(value) || Double.isInfinite(value))
                 throw new IllegalArgumentException("Invalid value");
 
             this.value = value;
             this.unit = unit;
         }
 
-        private double toBase() {
-            return unit.convertToBaseUnit(value);
+        public double getValue() {
+            return value;
         }
 
-        public Quantity<U> convertTo(U targetUnit) {
-            double base = toBase();
-            double converted = targetUnit.convertFromBaseUnit(base);
-            return new Quantity<>(round(converted), targetUnit);
+        public U getUnit() {
+            return unit;
         }
 
-        public Quantity<U> add(Quantity<U> other) {
-            return add(other, this.unit);
+        // ----------- SUBTRACTION -----------
+
+        public Quantity<U> subtract(Quantity<U> other) {
+            return subtract(other, this.unit);
         }
 
-        public Quantity<U> add(Quantity<U> other, U targetUnit) {
-            ensureSameCategory(other);
+        public Quantity<U> subtract(Quantity<U> other, U targetUnit) {
 
-            double sumBase = this.toBase() + other.toBase();
-            double result = targetUnit.convertFromBaseUnit(sumBase);
+            validate(other, targetUnit);
 
-            return new Quantity<>(round(result), targetUnit);
+            double base1 = unit.toBase(value);
+            double base2 = other.unit.toBase(other.value);
+
+            double resultBase = base1 - base2;
+
+            double result = targetUnit.fromBase(resultBase);
+
+            result = round(result);
+
+            return new Quantity<>(result, targetUnit);
         }
 
-        private void ensureSameCategory(Quantity<U> other) {
-            if (!this.unit.getClass().equals(other.unit.getClass())) {
-                throw new IllegalArgumentException("Different categories not allowed");
-            }
+        // ----------- DIVISION -----------
+
+        public double divide(Quantity<U> other) {
+
+            if (other == null)
+                throw new IllegalArgumentException("Other quantity cannot be null");
+
+            if (!unit.getClass().equals(other.unit.getClass()))
+                throw new IllegalArgumentException("Different measurement categories");
+
+            if (other.value == 0)
+                throw new ArithmeticException("Division by zero");
+
+            double base1 = unit.toBase(value);
+            double base2 = other.unit.toBase(other.value);
+
+            return base1 / base2;
         }
 
-        private double round(double val) {
-            return Math.round(val * 100.0) / 100.0;
+        // ----------- HELPERS -----------
+
+        private void validate(Quantity<U> other, U targetUnit) {
+
+            if (other == null)
+                throw new IllegalArgumentException("Other quantity cannot be null");
+
+            if (targetUnit == null)
+                throw new IllegalArgumentException("Target unit cannot be null");
+
+            if (!unit.getClass().equals(other.unit.getClass()))
+                throw new IllegalArgumentException("Different measurement categories");
         }
 
-        @Override
-        public boolean equals(Object obj) {
-            if (this == obj) return true;
-            if (!(obj instanceof Quantity<?> other)) return false;
-
-            if (!this.unit.getClass().equals(other.unit.getClass()))
-                return false;
-
-            return Double.compare(this.toBase(), other.toBase()) == 0;
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(toBase(), unit.getClass());
+        private double round(double value) {
+            return Math.round(value * 100.0) / 100.0;
         }
 
         @Override
         public String toString() {
-            return "Quantity(" + value + ", " + unit.getUnitName() + ")";
+            return "Quantity(" + value + ", " + unit + ")";
         }
     }
 
-    // =========================
-    // 6. Generic Demo Methods
-    // =========================
-    public static <U extends IMeasurable> void demonstrateEquality(
-            Quantity<U> q1, Quantity<U> q2) {
-
-        System.out.println(q1 + " == " + q2 + " → " + q1.equals(q2));
-    }
-
-    public static <U extends IMeasurable> void demonstrateConversion(
-            Quantity<U> q, U target) {
-
-        System.out.println(q + " → " + q.convertTo(target));
-    }
-
-    public static <U extends IMeasurable> void demonstrateAddition(
-            Quantity<U> q1, Quantity<U> q2, U target) {
-
-        System.out.println(q1 + " + " + q2 + " = " + q1.add(q2, target));
-    }
-
-    // =========================
-    // 7. Main Method (UC11 Added)
-    // =========================
+    // ================= MAIN METHOD =================
     public static void main(String[] args) {
 
-        // 🔹 Length
-        Quantity<LengthUnit> l1 = new Quantity<>(1.0, LengthUnit.FEET);
-        Quantity<LengthUnit> l2 = new Quantity<>(12.0, LengthUnit.INCHES);
+        System.out.println("===== SUBTRACTION =====");
 
-        demonstrateEquality(l1, l2);
-        demonstrateConversion(l1, LengthUnit.INCHES);
-        demonstrateAddition(l1, l2, LengthUnit.FEET);
+        // Implicit target unit
+        System.out.println(
+                new Quantity<>(10.0, LengthUnit.FEET)
+                        .subtract(new Quantity<>(6.0, LengthUnit.INCHES))
+        ); // 9.5 FEET
 
-        System.out.println();
+        // Explicit target unit
+        System.out.println(
+                new Quantity<>(10.0, LengthUnit.FEET)
+                        .subtract(new Quantity<>(6.0, LengthUnit.INCHES), LengthUnit.INCHES)
+        ); // 114 INCHES
 
-        // 🔹 Weight
-        Quantity<WeightUnit> w1 = new Quantity<>(1.0, WeightUnit.KILOGRAM);
-        Quantity<WeightUnit> w2 = new Quantity<>(1000.0, WeightUnit.GRAM);
+        // Negative result
+        System.out.println(
+                new Quantity<>(5.0, LengthUnit.FEET)
+                        .subtract(new Quantity<>(10.0, LengthUnit.FEET))
+        );
 
-        demonstrateEquality(w1, w2);
-        demonstrateConversion(w1, WeightUnit.GRAM);
-        demonstrateAddition(w1, w2, WeightUnit.KILOGRAM);
+        // Zero result
+        System.out.println(
+                new Quantity<>(10.0, LengthUnit.FEET)
+                        .subtract(new Quantity<>(120.0, LengthUnit.INCHES))
+        );
 
-        System.out.println();
+        // Weight
+        System.out.println(
+                new Quantity<>(10.0, WeightUnit.KILOGRAM)
+                        .subtract(new Quantity<>(5000.0, WeightUnit.GRAM))
+        );
 
-        // 🔹 ✅ Volume (UC11)
-        Quantity<VolumeUnit> v1 = new Quantity<>(1.0, VolumeUnit.LITRE);
-        Quantity<VolumeUnit> v2 = new Quantity<>(1000.0, VolumeUnit.MILLILITRE);
-        Quantity<VolumeUnit> v3 = new Quantity<>(1.0, VolumeUnit.GALLON);
+        // Volume
+        System.out.println(
+                new Quantity<>(5.0, VolumeUnit.LITRE)
+                        .subtract(new Quantity<>(500.0, VolumeUnit.MILLILITRE))
+        );
 
-        // Equality
-        demonstrateEquality(v1, v2);   // true
-        demonstrateEquality(v1, v3);   // approx true
+        System.out.println("\n===== DIVISION =====");
 
-        System.out.println();
+        System.out.println(
+                new Quantity<>(10.0, LengthUnit.FEET)
+                        .divide(new Quantity<>(2.0, LengthUnit.FEET))
+        ); // 5
 
-        // Conversion
-        demonstrateConversion(v1, VolumeUnit.MILLILITRE);
-        demonstrateConversion(v3, VolumeUnit.LITRE);
+        System.out.println(
+                new Quantity<>(24.0, LengthUnit.INCHES)
+                        .divide(new Quantity<>(2.0, LengthUnit.FEET))
+        ); // 1
 
-        System.out.println();
+        System.out.println(
+                new Quantity<>(5.0, VolumeUnit.LITRE)
+                        .divide(new Quantity<>(10.0, VolumeUnit.LITRE))
+        ); // 0.5
 
-        // Addition
-        demonstrateAddition(v1, v2, VolumeUnit.LITRE);
-        demonstrateAddition(v1, v3, VolumeUnit.MILLILITRE);
+        System.out.println(
+                new Quantity<>(2000.0, WeightUnit.GRAM)
+                        .divide(new Quantity<>(1.0, WeightUnit.KILOGRAM))
+        ); // 2
 
-        System.out.println();
-
-        // 🔹 Cross-category check
-        System.out.println("Cross-category:");
-        System.out.println(v1.equals(l1)); // false
+        // -------- ERROR CASE (uncomment to test) --------
+        // new Quantity<>(10.0, LengthUnit.FEET).divide(new Quantity<>(0.0, LengthUnit.FEET));
+        // new Quantity<>(10.0, LengthUnit.FEET).subtract(null);
+        // new Quantity<>(10.0, LengthUnit.FEET).subtract(new Quantity<>(5.0, WeightUnit.KILOGRAM));
     }
 }
